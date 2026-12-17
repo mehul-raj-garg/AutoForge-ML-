@@ -1,4 +1,4 @@
-# Team decisions
+# AutoForge ML team decisions
 
 Record important choices here so both teammates understand why the project is
 built a certain way.
@@ -9,4 +9,5 @@ built a certain way.
 - User interface: Streamlit
 - Data and modelling: pandas and scikit-learn
 - Version control: Git and GitHub
+- Approved project name: AutoForge ML
 - First milestone: upload a CSV file and show a dataset profile

@@ -1,4 +1,4 @@
-from datapilot.config import RunConfig
+from autoforge_ml.config import RunConfig
 
 
 def test_default_run_config_is_repeatable():

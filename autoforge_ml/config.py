@@ -1,4 +1,4 @@
-"""Shared defaults for a DataPilot run.
+"""Shared defaults for an AutoForge ML run.
 
 This will become the single source of truth for user choices and automated
 pipeline decisions in later phases.
