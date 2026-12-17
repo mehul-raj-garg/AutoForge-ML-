@@ -1,15 +1,15 @@
-"""Streamlit entry point for DataPilot."""
+"""Streamlit entry point for AutoForge-ML."""
 
 import streamlit as st
 
 
-st.set_page_config(page_title="DataPilot", page_icon="📊", layout="wide")
+st.set_page_config(page_title="AutoForge-ML", page_icon="📊", layout="wide")
 
-st.title("DataPilot")
+st.title("AutoForge-ML")
 st.subheader("A transparent AutoML assistant for tabular data")
 
 st.info(
-    "Phase 0 complete: the DataPilot application is ready for its first feature. "
+    "Phase 0 complete: the AutoForge-ML application is ready for its first feature. "
     "CSV upload and profiling will be added in Phase 1."
 )
 
