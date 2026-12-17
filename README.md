@@ -1,6 +1,6 @@
-# DataPilot
+# AutoForge-ML
 
-DataPilot is a transparent AutoML assistant for tabular data. It will help a
+AutoForge-ML is a transparent AutoML assistant for tabular data. It will help a
 user upload a CSV file, understand the data, train baseline machine-learning
 models, and see a plain-language explanation of each automated decision.
 
@@ -38,7 +38,7 @@ With the virtual environment activated:
 streamlit run app.py
 ```
 
-Streamlit will open DataPilot in your browser.
+Streamlit will open AutoForge-ML in your browser.
 
 ## Run tests
 
@@ -50,7 +50,7 @@ pytest
 
 ```text
 app.py                 Streamlit application entry point
-datapilot/             Reusable pipeline code
+AutoForge-ML/             Reusable pipeline code
 tests/                 Automated checks
 data/sample/           Small, permitted demonstration datasets
 docs/                  Team decisions and project notes
