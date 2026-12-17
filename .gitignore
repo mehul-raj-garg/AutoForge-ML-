@@ -1,0 +1,20 @@
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Streamlit settings and secrets
+.streamlit/secrets.toml
+.env
+
+# User data and generated outputs
+data/raw/
+data/processed/
+outputs/*.html
+outputs/*.joblib
+*.joblib
+
+# Operating-system files
+.DS_Store
+Thumbs.db
