@@ -6,7 +6,17 @@ models, and see a plain-language explanation of each automated decision.
 
 ## Current status
 
-Phase 0: project foundation. The application currently shows a starter page.
+Phase 1: CSV upload and validation complete.
+
+AutoForge-ML can now:
+- Upload CSV files
+- Read comma, semicolon, tab, and pipe-delimited files
+- Try UTF-8, Latin-1, and CP1252 encodings
+- Reject empty, header-only, and one-column datasets
+- Preview the uploaded dataset
+- Let the user choose a target column
+- Validate that the target has usable, non-missing values
+- Detect whether the task is classification or regression
 
 ## What you need
 
