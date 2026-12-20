@@ -10,6 +10,13 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from autoforge_ml.loader import (
+    detect_problem_type,
+    load_csv,
+    validate_dataframe,
+    validate_target,
+)
+
 
 st.set_page_config(
     page_title="AutoForge-ML",
@@ -17,21 +24,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
-
-def read_preview(uploaded_file: st.runtime.uploaded_file_manager.UploadedFile) -> pd.DataFrame:
-    """Read a CSV only for the Phase 1 visual preview.
-
-    Replace this small UI helper with ``loader.py`` once the team finishes the
-    validated CSV-loading logic. It deliberately makes no cleaning or machine
-    learning decisions.
-    """
-
-    try:
-        return pd.read_csv(uploaded_file)
-    except UnicodeDecodeError:
-        uploaded_file.seek(0)
-        return pd.read_csv(uploaded_file, encoding="latin-1")
 
 
 def render_sidebar() -> None:
@@ -94,15 +86,22 @@ def render_dataset_workspace(dataframe: pd.DataFrame, filename: str) -> None:
         if selected_target is None:
             st.caption("Choose a column to continue.")
         else:
-            unique_values = dataframe[selected_target].nunique(dropna=True)
-            missing_values = dataframe[selected_target].isna().sum()
+            try:
+                target_series = validate_target(dataframe, selected_target)
+                problem_type = detect_problem_type(target_series)
+            except ValueError as error:
+                st.error(str(error))
+                return
+
+            unique_values = target_series.nunique(dropna=True)
+            missing_values = target_series.isna().sum()
             left_metric, right_metric = st.columns(2)
             left_metric.metric("Unique values", f"{unique_values:,}")
             right_metric.metric("Missing values", f"{missing_values:,}")
             st.session_state["selected_target"] = selected_target
             st.info(
-                f"Selected target: **{selected_target}**. Problem-type detection and "
-                "target validation will appear here when the profiling module is connected."
+                f"Selected target: **{selected_target}** · Detected problem type: "
+                f"**{problem_type.title()}**. You will be able to override this in a later phase."
             )
 
     st.divider()
@@ -136,18 +135,10 @@ def main() -> None:
         return
 
     try:
-        dataframe = read_preview(uploaded_file)
-    except (pd.errors.EmptyDataError, UnicodeDecodeError, pd.errors.ParserError) as error:
-        st.error("We could not read this as a valid CSV file.")
+        dataframe = validate_dataframe(load_csv(uploaded_file))
+    except ValueError as error:
+        st.error(str(error))
         st.caption(f"Technical detail: {error}")
-        return
-
-    if dataframe.empty:
-        st.error("This CSV has no data rows. Please upload a file with at least one row.")
-        return
-
-    if len(dataframe.columns) < 2:
-        st.error("This CSV needs at least two columns: one target and one input feature.")
         return
 
     render_dataset_workspace(dataframe, uploaded_file.name)
