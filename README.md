@@ -62,7 +62,7 @@ python -m pytest
 
 ```text
 app.py                 Streamlit application entry point
-AutoForge-ML/             Reusable pipeline code
+autoforge_ml/          Reusable pipeline code
 tests/                 Automated checks
 data/sample/           Small, permitted demonstration datasets
 docs/                  Team decisions and project notes

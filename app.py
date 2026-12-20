@@ -84,25 +84,26 @@ def render_dataset_workspace(dataframe: pd.DataFrame, filename: str) -> None:
         )
 
         if selected_target is None:
+            st.session_state.pop("selected_target", None)
             st.caption("Choose a column to continue.")
         else:
             try:
                 target_series = validate_target(dataframe, selected_target)
                 problem_type = detect_problem_type(target_series)
             except ValueError as error:
+                st.session_state.pop("selected_target", None)
                 st.error(str(error))
-                return
-
-            unique_values = target_series.nunique(dropna=True)
-            missing_values = target_series.isna().sum()
-            left_metric, right_metric = st.columns(2)
-            left_metric.metric("Unique values", f"{unique_values:,}")
-            right_metric.metric("Missing values", f"{missing_values:,}")
-            st.session_state["selected_target"] = selected_target
-            st.info(
-                f"Selected target: **{selected_target}** · Detected problem type: "
-                f"**{problem_type.title()}**. You will be able to override this in a later phase."
-            )
+            else:
+                unique_values = target_series.nunique(dropna=True)
+                missing_values = target_series.isna().sum()
+                left_metric, right_metric = st.columns(2)
+                left_metric.metric("Unique values", f"{unique_values:,}")
+                right_metric.metric("Missing values", f"{missing_values:,}")
+                st.session_state["selected_target"] = selected_target
+                st.info(
+                    f"Selected target: **{selected_target}** · Detected problem type: "
+                    f"**{problem_type.title()}**. You will be able to override this in a later phase."
+                )
 
     st.divider()
     st.markdown("### Data preview")
@@ -127,7 +128,7 @@ def main() -> None:
     uploaded_file = st.file_uploader(
         "Upload a CSV file",
         type=["csv"],
-        help="Start with a standard comma-separated CSV file.",
+        help="Supports comma, semicolon, tab, and pipe-delimited CSV files.",
     )
 
     if uploaded_file is None:
@@ -138,7 +139,6 @@ def main() -> None:
         dataframe = validate_dataframe(load_csv(uploaded_file))
     except ValueError as error:
         st.error(str(error))
-        st.caption(f"Technical detail: {error}")
         return
 
     render_dataset_workspace(dataframe, uploaded_file.name)
