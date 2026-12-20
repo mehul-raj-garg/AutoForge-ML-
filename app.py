@@ -107,13 +107,13 @@ def render_dataset_workspace(dataframe: pd.DataFrame, filename: str) -> None:
     st.divider()
     st.markdown("### Data preview")
     st.caption("First five rows of the uploaded file")
-    st.dataframe(dataframe.head(), use_container_width=True, hide_index=True)
+    st.dataframe(dataframe.head(), width="stretch", hide_index=True)
 
     with st.expander("Show available columns"):
         column_table = pd.DataFrame(
             {"Column": dataframe.columns, "Data type": dataframe.dtypes.astype(str)}
         )
-        st.dataframe(column_table, use_container_width=True, hide_index=True)
+        st.dataframe(column_table, width="stretch", hide_index=True)
 
 
 def main() -> None:
