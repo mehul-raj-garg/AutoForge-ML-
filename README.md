@@ -52,8 +52,10 @@ Streamlit will open AutoForge-ML in your browser.
 
 ## Run tests
 
+With the virtual environment activated:
+
 ```powershell
-pytest
+python -m pytest
 ```
 
 ## Project layout
