@@ -487,3 +487,105 @@ def test_input_dataframe_not_mutated_and_report_is_json_serializable():
     assert parsed["overview"]["row_count"] == 5
     assert parsed["target"]["class_counts"] == {"0": 3, "1": 2}
     assert parsed["target"]["class_percentages"] == {"0": 60.0, "1": 40.0}
+
+
+def test_telco_style_total_charges_whitespace_detection():
+    values = [f"{i * 10.5:.2f}" for i in range(1, 90)] + [" "] * 11
+    df = pd.DataFrame({"TotalCharges": pd.Series(values, dtype=object)})
+    snapshot = df.copy(deep=True)
+
+    report = run_full_profile(df)
+    prof = report.columns[0]
+
+    assert prof.name == "TotalCharges"
+    assert prof.role == "categorical"
+    assert prof.missing_count == 0
+    assert prof.missing_pct == 0.0
+    assert prof.whitespace_only_count == 11
+    assert prof.whitespace_only_pct == 11.0
+
+    ws_issues = [q for q in report.quality_issues if q.code == "whitespace_only_values"]
+    assert len(ws_issues) == 1
+    assert ws_issues[0].severity == "warning"
+    assert ws_issues[0].column == "TotalCharges"
+    assert "11 whitespace-only" in ws_issues[0].detail
+    assert "11.00%" in ws_issues[0].detail
+
+    # Original DataFrame must remain untouched (no NaN replacement or numeric cast)
+    assert df.equals(snapshot)
+    assert df["TotalCharges"].dtype == object
+    assert df["TotalCharges"].isna().sum() == 0
+
+
+def test_whitespace_variants_and_clean_strings_kept_separate():
+    df = pd.DataFrame(
+        {
+            "variants": pd.Series(["ok", " ", "\t", "  \t\n  ", "\u00a0", "", " 123.45 "], dtype=object),
+            "clean": pd.Series(["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"], dtype=object),
+            "numbers": [1, 2, 3, 4, 5, 6, 7],
+        }
+    )
+    report = run_full_profile(df)
+    by_name = {c.name: c for c in report.columns}
+
+    # "ok" and " 123.45 " are legitimate non-empty strings; the other 5 are empty/whitespace-only
+    assert by_name["variants"].missing_count == 0
+    assert by_name["variants"].whitespace_only_count == 5
+    assert by_name["variants"].whitespace_only_pct == pytest.approx(round(5 / 7 * 100, 2))
+
+    assert by_name["clean"].whitespace_only_count == 0
+    assert by_name["clean"].whitespace_only_pct == 0.0
+    assert by_name["numbers"].whitespace_only_count == 0
+    assert by_name["numbers"].whitespace_only_pct == 0.0
+
+    flagged = {q.column for q in report.quality_issues if q.code == "whitespace_only_values"}
+    assert flagged == {"variants"}
+
+
+def test_whitespace_alongside_nan_and_nullable_string_dtype():
+    df = pd.DataFrame(
+        {
+            "obj_mixed": pd.Series(["29.85", " ", np.nan, "\t", None], dtype=object),
+            "nullable_str": pd.Series(["valid", " ", pd.NA, "\n\t", " 42 "], dtype="string"),
+        }
+    )
+    snapshot = df.copy(deep=True)
+    report = run_full_profile(df)
+    by_name = {c.name: c for c in report.columns}
+
+    assert by_name["obj_mixed"].missing_count == 2
+    assert by_name["obj_mixed"].missing_pct == 40.0
+    assert by_name["obj_mixed"].whitespace_only_count == 2
+    assert by_name["obj_mixed"].whitespace_only_pct == 40.0
+
+    assert by_name["nullable_str"].missing_count == 1
+    assert by_name["nullable_str"].missing_pct == 20.0
+    assert by_name["nullable_str"].whitespace_only_count == 2
+    assert by_name["nullable_str"].whitespace_only_pct == 40.0
+
+    assert df.equals(snapshot)
+
+
+def test_all_whitespace_column_and_categorical_dtype():
+    df = pd.DataFrame(
+        {
+            "all_ws": pd.Series([" ", "  ", "\t"], dtype="string"),
+            "cat_ws": pd.Categorical(["a", " ", "b"]),
+        }
+    )
+    snapshot = df.copy(deep=True)
+    report = run_full_profile(df)
+    by_name = {c.name: c for c in report.columns}
+
+    assert by_name["all_ws"].missing_count == 0
+    assert by_name["all_ws"].whitespace_only_count == 3
+    assert by_name["all_ws"].whitespace_only_pct == 100.0
+    assert by_name["cat_ws"].missing_count == 0
+    assert by_name["cat_ws"].whitespace_only_count == 1
+    assert by_name["cat_ws"].whitespace_only_pct == pytest.approx(33.33)
+
+    codes = {(q.code, q.column) for q in report.quality_issues}
+    assert ("whitespace_only_values", "all_ws") in codes
+    assert ("whitespace_only_values", "cat_ws") in codes
+    assert ("all_missing", "all_ws") not in codes
+    assert df.equals(snapshot)

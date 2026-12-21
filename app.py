@@ -184,6 +184,8 @@ def render_column_profiles(report: ProfileReport) -> None:
             "Data type": col.dtype,
             "Missing": col.missing_count,
             "Missing %": f"{col.missing_pct:.2f}%",
+            "Whitespace-only": col.whitespace_only_count,
+            "Whitespace-only %": f"{col.whitespace_only_pct:.2f}%",
             "Unique": col.unique_count,
             "Unique ratio": f"{col.unique_ratio:.2%}",
             "Samples": _format_sample_values(col.sample_values),

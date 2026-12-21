@@ -507,6 +507,33 @@ class ColumnProfile:
     likely_numeric_id: bool
     sample_values: list[Any]
     top_values: dict[str, int]
+    whitespace_only_count: int = 0
+    whitespace_only_pct: float = 0.0
+
+
+def _count_whitespace_only(series: pd.Series) -> int:
+    """Count empty or whitespace-only string entries without modifying ``series``.
+
+    Uses ``isinstance(val, str) and val.strip() == ""`` (matching spaces, tabs,
+    newlines, Unicode whitespace, and empty strings), consistent with
+    ``loader.py``'s ``r"^\\s*$"`` convention. Conventional missing values
+    (``NaN``, ``None``, ``pd.NA``) are excluded so counts remain separate.
+    """
+    dtype = series.dtype
+    if not (
+        ptypes.is_string_dtype(dtype)
+        or ptypes.is_object_dtype(dtype)
+        or isinstance(dtype, pd.CategoricalDtype)
+    ):
+        return 0
+
+    return int(
+        sum(
+            1
+            for val in series.tolist()
+            if isinstance(val, str) and val.strip() == ""
+        )
+    )
 
 
 def _is_likely_numeric_id(series: pd.Series, role: ColumnRole, unique_count: int, n_rows: int) -> bool:
@@ -556,6 +583,10 @@ def profile_columns(
             )
         )
         missing_pct = round((missing_count / n_rows) * 100, 2) if n_rows else 0.0
+        whitespace_only_count = _count_whitespace_only(series)
+        whitespace_only_pct = (
+            round((whitespace_only_count / n_rows) * 100, 2) if n_rows else 0.0
+        )
 
         unique_count = _safe_series_nunique(series)
         unique_ratio = round(unique_count / n_rows, 4) if n_rows else 0.0
@@ -581,6 +612,8 @@ def profile_columns(
                 likely_numeric_id=likely_id,
                 sample_values=sample_values,
                 top_values=top_values,
+                whitespace_only_count=whitespace_only_count,
+                whitespace_only_pct=whitespace_only_pct,
             )
         )
 
@@ -925,6 +958,20 @@ def detect_quality_issues(
                 issues.append(
                     QualityIssue("constant_column", "warning", p.name, "Zero variance / constant.")
                 )
+
+        if ov.row_count > 0 and p.whitespace_only_count > 0:
+            issues.append(
+                QualityIssue(
+                    "whitespace_only_values",
+                    "warning",
+                    p.name,
+                    (
+                        f"{p.whitespace_only_count} whitespace-only string value(s) "
+                        f"({p.whitespace_only_pct:.2f}%). Kept separate from conventional "
+                        "missing values; inspect before cleaning or numeric conversion."
+                    ),
+                )
+            )
 
         if p.likely_numeric_id:
             issues.append(
