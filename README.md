@@ -6,7 +6,7 @@ models, and see a plain-language explanation of each automated decision.
 
 ## Current status
 
-Phase 1: CSV upload and validation complete.
+Phase 2: Data profiling and quality analysis complete.
 
 AutoForge-ML can now:
 - Upload CSV files
@@ -17,6 +17,12 @@ AutoForge-ML can now:
 - Let the user choose a target column
 - Validate that the target has usable, non-missing values
 - Detect whether the task is classification or regression
+- Summarize dataset overview (rows, columns, deep memory usage, duplicate rows, column-type counts)
+- Profile every column (role, data type, missing counts/percentages, unique counts/ratios, sample values)
+- Analyze real-valued numerical columns (mean, std, min, quartiles, median, max, IQR, skewness, zeros, negatives, infinities, IQR outliers)
+- Summarize complex-valued columns separately without discarding imaginary components
+- Detect diagnostic data-quality warnings (missingness, constant columns, identifier-like columns, high cardinality, high correlation, skew, outliers, infinite values, duplicates)
+- Profile classification targets (class counts, percentages, majority class, imbalance ratio/warning) and regression targets (valid count, quartiles, IQR, skewness, infinite count)
 
 ## What you need
 
