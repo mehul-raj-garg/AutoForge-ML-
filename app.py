@@ -22,6 +22,7 @@ from autoforge_ml.profiler import (
     analyze_target,
     run_full_profile,
 )
+from autoforge_ml.preprocessor import decisions_to_rows, preprocess
 
 _NOTE_LABELS = {
     "empty_dataframe_0x0": "The dataset has no rows or columns.",
@@ -97,7 +98,7 @@ def render_sidebar() -> None:
         st.markdown("**Workflow**")
         st.markdown("✅ 1. Upload data")
         st.markdown("✅ 2. Profile data")
-        st.markdown("🔒 3. Clean and prepare")
+        st.markdown("✅ 3. Clean and prepare")
         st.markdown("🔒 4. Train models")
         st.markdown("🔒 5. Evaluate and export")
         st.divider()
@@ -307,6 +308,32 @@ def render_target_analysis(target: TargetAnalysis) -> None:
         else:
             st.info(label)
 
+def render_preparation_section(dataframe: pd.DataFrame, target: str, problem_type: str) -> None:
+    """Run automatic cleaning and show every decision that was made."""
+    st.markdown("### Clean and prepare")
+    st.caption("AutoForge-ML cleans the data automatically and explains each decision.")
+
+    prep_key = (target, problem_type, dataframe.shape)
+    if st.session_state.get("prep_key") != prep_key:
+        st.session_state.pop("prep_result", None)
+
+    if st.button("Prepare data", type="primary"):
+        try:
+            st.session_state["prep_result"] = preprocess(dataframe, target, problem_type)
+            st.session_state["prep_key"] = prep_key
+        except ValueError as error:
+            st.session_state.pop("prep_result", None)
+            st.error(str(error))
+
+    result = st.session_state.get("prep_result")
+    if result is None:
+        return
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Training rows", f"{len(result.X_train):,}")
+    c2.metric("Test rows", f"{len(result.X_test):,}")
+    c3.metric("Model features", f"{len(result.feature_names):,}")
+    st.dataframe(pd.DataFrame(decisions_to_rows(result.decisions)), width="stretch", hide_index=True)
 
 def render_dataset_workspace(
     dataframe: pd.DataFrame,
@@ -376,6 +403,8 @@ def render_dataset_workspace(
     st.divider()
     if validated_target_name is not None and target_analysis is not None:
         render_target_analysis(target_analysis)
+        st.divider()
+        render_preparation_section(dataframe, validated_target_name, target_analysis.problem_type)
         st.divider()
 
     render_column_profiles(report)
