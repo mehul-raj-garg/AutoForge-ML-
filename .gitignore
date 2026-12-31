@@ -3,6 +3,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.coverage
 
 # Streamlit settings and secrets
 .streamlit/secrets.toml

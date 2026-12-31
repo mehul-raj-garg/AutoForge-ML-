@@ -67,7 +67,7 @@ def _format_sample_values(values: list[object]) -> str:
     return ", ".join(str(value) for value in values)
 
 
-def _format_number(value: float | int | None, decimals: int = 3) -> str:
+def _format_number(value: float | None, decimals: int = 3) -> str:
     if value is None:
         return "—"
     if isinstance(value, int):

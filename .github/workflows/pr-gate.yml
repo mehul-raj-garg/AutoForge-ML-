@@ -1,0 +1,35 @@
+name: PR Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    name: validate-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-cov ruff
+
+      - name: Run Ruff lint checks
+        run: ruff check autoforge_ml tests app.py
+
+      - name: Run tests with coverage gate
+        run: python -m pytest --cov=autoforge_ml --cov-report=term-missing --cov-fail-under=90

@@ -6,7 +6,7 @@ from pandas.errors import EmptyDataError, ParserError
 
 def load_csv(uploaded_file) -> pd.DataFrame:
     """Load a CSV using supported encodings and delimiters."""
-    encodings = ["utf-8", "latin-1", "cp1252"]
+    encodings = ["utf-8", "cp1252", "latin-1"]
     delimiters = [",", ";", "\t", "|"]
     single_column_fallback = None
 
@@ -71,12 +71,11 @@ def validate_dataframe(
     duplicate_cols = df.columns[df.columns.duplicated()].tolist()
     if duplicate_cols:
         raise ValueError(
-            f"Duplicate column names detected: {', '.join(duplicate_cols)}"
+            f"Duplicate column names detected: {', '.join(map(str, duplicate_cols))}"
         )
 
     return df
 
-import pandas as pd
 
 def validate_target(dataframe, target_column):
     if target_column not in dataframe.columns:

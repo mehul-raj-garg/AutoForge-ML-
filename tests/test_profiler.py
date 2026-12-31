@@ -4,19 +4,24 @@ from __future__ import annotations
 
 import json
 import warnings
+from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from autoforge_ml.config import RunConfig
-from autoforge_ml.loader import detect_problem_type
+from autoforge_ml.loader import (
+    detect_problem_type,
+    load_csv,
+    validate_dataframe,
+    validate_target,
+)
 from autoforge_ml.profiler import (
-    analyze_complex_columns,
     analyze_numerical_columns,
     analyze_target,
     build_dataset_overview,
-    classify_column_types,
     compute_memory_metrics,
     count_duplicate_rows,
     detect_high_correlations,
@@ -589,3 +594,43 @@ def test_all_whitespace_column_and_categorical_dtype():
     assert ("whitespace_only_values", "cat_ws") in codes
     assert ("all_missing", "all_ws") not in codes
     assert df.equals(snapshot)
+
+
+def test_end_to_end_csv_to_profile_produces_strict_json_without_nan():
+    raw = (
+        b"age,income,city,churn\n"
+        b"25,50000,Delhi,0\n"
+        b"35,75000,Mumbai,1\n"
+        b"45,90000,Delhi,0\n"
+        b"30,60000,Pune,1\n"
+    )
+    df = validate_dataframe(load_csv(BytesIO(raw)))
+    snapshot = df.copy(deep=True)
+    target_series = validate_target(df, "churn")
+    problem_type = detect_problem_type(target_series)
+    report = run_full_profile(df, target_col="churn")
+
+    assert problem_type == "classification"
+    assert report.target is not None
+    assert report.target.problem_type == problem_type
+    assert report.overview.row_count == 4
+    assert report.overview.column_count == 4
+    assert df.equals(snapshot)
+    # allow_nan=False enforces that no NaN/Infinity leaks into serialized JSON output.
+    payload = json.dumps(report.to_dict(), allow_nan=False)
+    assert json.loads(payload)["target"]["class_percentages"] == {"0": 50.0, "1": 50.0}
+
+
+def test_sample_directory_csvs_smoke_test():
+    sample_dir = Path(__file__).resolve().parent.parent / "data" / "sample"
+    csv_files = sorted(sample_dir.glob("*.csv"))
+    if not csv_files:
+        pytest.skip("No sample CSV files present in data/sample/ yet.")
+
+    for csv_path in csv_files:
+        with csv_path.open("rb") as handle:
+            df = validate_dataframe(load_csv(handle))
+        report = run_full_profile(df)
+        assert report.overview.row_count == len(df)
+        assert report.overview.column_count == len(df.columns)
+        json.dumps(report.to_dict(), allow_nan=False)

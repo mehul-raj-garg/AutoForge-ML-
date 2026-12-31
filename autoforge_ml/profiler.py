@@ -1125,7 +1125,9 @@ def analyze_target(
 
     series = df[target_col]
     if isinstance(series, pd.DataFrame):
-        raise ValueError(f"Target column {target_col!r} is ambiguous (duplicate column name).")
+        raise ValueError(  # noqa: TRY004
+            f"Target column {target_col!r} is ambiguous (duplicate column name)."
+        )
 
     n_rows = len(series)
     missing_count = int(
