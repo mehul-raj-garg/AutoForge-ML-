@@ -76,7 +76,6 @@ def validate_dataframe(
 
     return df
 
-import pandas as pd
 
 def validate_target(dataframe, target_column):
     if target_column not in dataframe.columns:

@@ -12,11 +12,9 @@ import pytest
 from autoforge_ml.config import RunConfig
 from autoforge_ml.loader import detect_problem_type
 from autoforge_ml.profiler import (
-    analyze_complex_columns,
     analyze_numerical_columns,
     analyze_target,
     build_dataset_overview,
-    classify_column_types,
     compute_memory_metrics,
     count_duplicate_rows,
     detect_high_correlations,
