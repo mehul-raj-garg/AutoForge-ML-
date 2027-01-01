@@ -10,6 +10,12 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from autoforge_ml.cleaner import (
+    CleaningConfig,
+    CleaningResult,
+    clean_dataframe,
+    decisions_to_rows,
+)
 from autoforge_ml.loader import (
     detect_problem_type,
     load_csv,
@@ -61,6 +67,20 @@ st.set_page_config(
 )
 
 
+_DUPLICATE_POLICY_LABELS = {
+    "report_only": "Report only (keep all rows — recommended default)",
+    "keep_first": "Keep first occurrence (remove later copies)",
+    "keep_last": "Keep last occurrence (remove earlier copies)",
+    "drop_all": "Drop all rows in duplicated groups (keep 0 copies)",
+}
+
+_INFINITE_POLICY_LABELS = {
+    "to_nan": "Convert +inf / -inf to missing (preserve rows — recommended default)",
+    "drop_rows": "Drop rows containing +inf / -inf",
+    "report_only": "Report only (leave values unchanged)",
+}
+
+
 def _format_sample_values(values: list[object]) -> str:
     if not values:
         return "—"
@@ -97,11 +117,11 @@ def render_sidebar() -> None:
         st.markdown("**Workflow**")
         st.markdown("✅ 1. Upload data")
         st.markdown("✅ 2. Profile data")
-        st.markdown("🔒 3. Clean and prepare")
+        st.markdown("✅ 3. Clean and prepare")
         st.markdown("🔒 4. Train models")
         st.markdown("🔒 5. Evaluate and export")
         st.divider()
-        st.caption("Phase 2 interface")
+        st.caption("Phase 3 interface")
 
 
 def render_empty_state() -> None:
@@ -113,7 +133,8 @@ def render_empty_state() -> None:
         "and review automated data profiling and quality warnings."
     )
     st.info(
-        "Your data stays in this browser session while you work. Do not upload "
+        "Your uploaded data is processed by the application during your session. "
+        "AutoForge-ML does not intentionally save your uploaded dataset. Do not upload "
         "private or sensitive data unless you are authorised to use it."
     )
 
@@ -159,7 +180,7 @@ def render_quality_warnings(report: ProfileReport) -> None:
         return
 
     for issue in report.quality_issues:
-        prefix = f"**{issue.column}** — " if issue.column else ""
+        prefix = f"**{issue.column}** — " if issue.column is not None else ""
         message = f"{prefix}{issue.detail}"
         if issue.severity == "critical":
             st.error(message)
@@ -308,6 +329,145 @@ def render_target_analysis(target: TargetAnalysis) -> None:
             st.info(label)
 
 
+def render_cleaning_section(
+    dataframe: pd.DataFrame,
+    cache_key: str,
+    target_col: object | None = None,
+) -> None:
+    """Display Phase 3 cleaning controls, summary, warnings, decisions, and preview."""
+    st.markdown("### Data cleaning (Phase 3)")
+    st.caption(
+        "Execution order: whitespace normalization → exact full-row duplicate handling → "
+        "infinite-value handling → read-only reporting. Your original uploaded data is never modified. "
+        "Missing-value imputation, scaling, and encoding are deferred to Phase 4."
+    )
+
+    col_left, col_right = st.columns(2, gap="large")
+    with col_left:
+        duplicate_policy = st.selectbox(
+            "Duplicate row policy (exact full-row duplicates)",
+            options=list(_DUPLICATE_POLICY_LABELS.keys()),
+            index=0,
+            format_func=lambda key: _DUPLICATE_POLICY_LABELS[key],
+            key="clean_duplicate_policy",
+        )
+        normalize_whitespace = st.checkbox(
+            "Convert whitespace-only strings to missing values",
+            value=True,
+            key="clean_normalize_whitespace",
+        )
+    with col_right:
+        infinite_policy = st.selectbox(
+            "Infinite value policy (+inf / -inf in real numeric columns)",
+            options=list(_INFINITE_POLICY_LABELS.keys()),
+            index=0,
+            format_func=lambda key: _INFINITE_POLICY_LABELS[key],
+            key="clean_infinite_policy",
+        )
+        reset_index = st.checkbox(
+            "Reset row index after cleaning",
+            value=False,
+            help="Leave unchecked to keep original row numbers (traceable with gaps if rows are removed).",
+            key="clean_reset_index",
+        )
+
+    config = CleaningConfig(
+        normalize_whitespace=normalize_whitespace,
+        duplicate_policy=duplicate_policy,
+        infinite_policy=infinite_policy,
+        reset_index=reset_index,
+    )
+    cleaning_cache_key = (cache_key, repr(target_col), tuple(sorted(config.to_dict().items())))
+    if st.session_state.get("_cleaning_cache_key") != cleaning_cache_key:
+        st.session_state.pop("_cleaning_result", None)
+        st.session_state.pop("_cleaning_cache_key", None)
+
+    if st.button("Run cleaning", type="primary"):
+        try:
+            result = clean_dataframe(dataframe, config=config, target_col=target_col)
+        except (TypeError, ValueError) as error:
+            st.session_state.pop("_cleaning_result", None)
+            st.session_state.pop("_cleaning_cache_key", None)
+            st.error(f"Could not clean this dataset: {error}")
+            return
+        st.session_state["_cleaning_result"] = result
+        st.session_state["_cleaning_cache_key"] = cleaning_cache_key
+
+    result: CleaningResult | None = st.session_state.get("_cleaning_result")
+    if result is None:
+        st.caption("Choose your cleaning policies and click **Run cleaning** to generate a cleaned copy.")
+        return
+
+    summary = result.summary
+    st.markdown("#### Cleaning summary")
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric(
+        "Rows",
+        f"{summary.cleaned_rows:,}",
+        delta=f"-{summary.rows_removed:,}" if summary.rows_removed else "0 removed",
+        delta_color="off",
+    )
+    m2.metric("Columns", f"{summary.cleaned_columns:,}")
+    m3.metric("Whitespace normalized", f"{summary.whitespace_cells_normalized:,}")
+    m4.metric(
+        "Duplicates removed",
+        f"{summary.duplicate_rows_removed:,}",
+        delta=f"{summary.duplicate_rows_detected:,} extra detected",
+        delta_color="off",
+    )
+    m5.metric(
+        "Infinities replaced",
+        f"{summary.infinite_cells_replaced:,}",
+        delta=f"{summary.infinite_cells_detected:,} detected · {summary.infinite_rows_removed:,} rows dropped",
+        delta_color="off",
+    )
+    st.caption(
+        f"Applied operations: **{summary.applied_operations}** · "
+        f"Reported findings: **{summary.reported_findings}** · "
+        f"Skipped operations: **{summary.skipped_operations}**"
+    )
+
+    if summary.invalid_columns:
+        names = ", ".join(
+            f"`{desc.column}` (pos {desc.position}, {desc.dtype})"
+            for desc in summary.invalid_columns
+        )
+        st.warning(
+            f"Unsupported or mixed columns preserved untouched (not dropped or coerced): {names}."
+        )
+    if summary.columns_with_missing_values:
+        names = ", ".join(
+            f"`{desc.column}` ({desc.details.get('missing_count', 0)})"
+            for desc in summary.columns_with_missing_values
+        )
+        st.info(
+            f"Missing values preserved for Phase 4 train-only imputation: {names}."
+        )
+    if summary.constant_columns:
+        names = ", ".join(f"`{desc.column}`" for desc in summary.constant_columns)
+        st.info(
+            f"Constant columns retained and reported only (not removed): {names}."
+        )
+
+    st.markdown("#### Cleaning decision log")
+    if result.decisions:
+        st.dataframe(
+            pd.DataFrame(decisions_to_rows(result.decisions)),
+            width="stretch",
+            hide_index=True,
+        )
+    else:
+        st.success("No cleaning changes or issues were reported for this dataset.")
+
+    st.markdown("#### Cleaned data preview")
+    st.caption("First five rows of the separate cleaned copy (original uploaded DataFrame is unchanged).")
+    preview_df = result.cleaned_df.head().copy()
+    display_names = [str(col) for col in preview_df.columns]
+    if len(set(display_names)) != len(display_names):
+        preview_df.columns = [f"{col} (pos {pos})" for pos, col in enumerate(preview_df.columns)]
+    st.dataframe(preview_df, width="stretch", hide_index=False)
+
+
 def render_dataset_workspace(
     dataframe: pd.DataFrame,
     filename: str,
@@ -384,6 +544,9 @@ def render_dataset_workspace(
     render_numerical_analysis(report)
 
     st.divider()
+    render_cleaning_section(dataframe, resolved_key, target_col=validated_target_name)
+
+    st.divider()
     st.markdown("### Data preview")
     st.caption("First five rows of the uploaded file")
     st.dataframe(dataframe.head(), width="stretch", hide_index=True)
@@ -396,12 +559,12 @@ def render_dataset_workspace(
 
 
 def main() -> None:
-    """Render the Phase 2 AutoForge-ML interface."""
+    """Render the Phase 3 AutoForge-ML interface."""
 
     render_sidebar()
     st.title("AutoForge-ML")
     st.subheader("A transparent AutoML assistant for tabular data")
-    st.caption("Phase 2 · Upload a CSV file, select a target, and inspect data quality")
+    st.caption("Phase 3 · Upload a CSV file, inspect data quality, and run deterministic cleaning")
 
     uploaded_file = st.file_uploader(
         "Upload a CSV file",
@@ -413,6 +576,8 @@ def main() -> None:
         st.session_state.pop("selected_target", None)
         st.session_state.pop("_profile_cache_key", None)
         st.session_state.pop("_cached_profile_report", None)
+        st.session_state.pop("_cleaning_cache_key", None)
+        st.session_state.pop("_cleaning_result", None)
         render_empty_state()
         return
 
