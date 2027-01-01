@@ -6,7 +6,7 @@ models, and see a plain-language explanation of each automated decision.
 
 ## Current status
 
-Phase 2: Data profiling and quality analysis complete.
+Phase 3: Deterministic data cleaning and decision log complete.
 
 AutoForge-ML can now:
 - Upload CSV files
@@ -23,6 +23,12 @@ AutoForge-ML can now:
 - Summarize complex-valued columns separately without discarding imaginary components
 - Detect diagnostic data-quality warnings (missingness, whitespace-only values, constant columns, identifier-like columns, high cardinality, high correlation, skew, outliers, infinite values, duplicates)
 - Profile classification targets (class counts, percentages, majority class, imbalance ratio/warning) and regression targets (valid count, quartiles, IQR, skewness, infinite count)
+- Clean datasets deterministically on a separate copy without modifying the uploaded DataFrame or nested mutable objects
+- Normalize whitespace-only strings to missing values without automatic numeric conversion
+- Detect exact full-row duplicates by default (`report_only`), with optional `keep_first`, `keep_last`, and `drop_all` policies and preserved source row indices
+- Handle positive and negative infinities in real-valued numerical columns (`to_nan`, `drop_rows`, or `report_only`) while leaving complex columns untouched
+- Report missing values (preserved for Phase 4 imputation), constant columns, and unsupported/mixed columns without silently dropping or coercing them
+- Record every applied, reported, and skipped operation in a JSON-serializable cleaning decision log and summary displayed in the Streamlit UI
 
 ## What you need
 
